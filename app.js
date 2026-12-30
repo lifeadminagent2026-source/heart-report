@@ -41,7 +41,7 @@ const best = ds => ds.reduce((a, d) => !a || d.t > a.t ? d : a, null);
 const delta = (a, b, l) => a === b ? `برابر با ${l}` : `${a > b ? '▲' : '▼'} ${fa(Math.abs(a - b))} ${a > b ? 'بیشتر' : 'کمتر'} از ${l}`;
 const avg = ds => ds.length ? Math.round(C.total(ds) / ds.length) : 0;
 const arrows = (p, n) => `<div class="arw"><button data-go="${p ?? ''}" ${p == null ? 'disabled' : ''} aria-label="قبلی">${svg('M9 5l7 7-7 7', 22)}</button><button data-go="${n ?? ''}" ${n == null ? 'disabled' : ''} aria-label="بعدی">${svg('M15 5l-7 7 7 7', 22)}</button></div>`;
-const top_ = (k, h, s, nav, extra) => `<header class="top" style="background:${G[k]}">${ECG}<div class="row"><div><h1>${h}</h1><div class="sub">${s}</div></div>${nav}</div>${extra}</header>`;
+const top_ = (k, h, s, nav, extra) => `<header class="top" style="background:${G[k]}">${ECG}<div class="row"><div><h1>${h}</h1>${'dwm'.includes(k) ? `<button class="pick" data-act="pick" aria-haspopup="dialog" aria-label="انتخاب تاریخ، ${s}">${svg('M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', 17)}${s}${svg('M7 10l5 5 5-5', 15)}</button>` : `<div class="sub">${s}</div>`}</div>${nav}</div>${extra}</header>`;
 const kp = a => `<div class="kp">${a.map(([l, v, s]) => `<div>${l}<b class="${s ? 's' : ''}">${v}</b></div>`).join('')}</div>`;
 const listed = v => Object.entries(v).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1] || KEYS.indexOf(a[0]) - KEYS.indexOf(b[0]));
 const bars = v => { const o = listed(v), m = o.length ? o[0][1] : 1; return o.map(([k, n]) => `<div class="sv">${ic(k)}<div>${esc(name(k))}<span class="tr"><i style="width:${n / m * 100}%;background:${color(k)}"></i></span></div><b>${fa(n)}</b></div>`).join('') || '<p class="mut">خدمتی ثبت نشده است.</p>'; };
@@ -120,6 +120,7 @@ const V = {
     const when = meta.read ? new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(meta.read) : '';
     return top_('a', 'پیامک‌ها', last ? `${fa(DAYS.length)} روز ثبت شده` : 'هنوز پیامکی خوانده نشده', '', `<div class="row" style="margin-top:14px;background:#ffffff2b;border-radius:18px;padding:11px 14px"><div><b style="font-size:15px;font-weight:800">${last ? 'آخرین پیامک: ' + dm(last.s) : 'برای شروع، آیکون گزارش قلب را بزن'}</b><div class="sub">${when ? 'آخرین خواندن: ' + when : 'یا پیامک‌ها را پایین همین صفحه بچسبان'}</div></div></div>`)
       + `<div class="bd">${diag ? `<div class="cd" role="alert" style="border:2px solid #cf2747"><h2>پیامک‌ها نرسیدند</h2><p style="font-size:14px;line-height:1.9">${esc(diag)}</p></div>` : ''}${last ? '' : `<a class="btn" href="guide.html" style="background:${G.d};text-decoration:none">راهنمای نصب</a>`}<div class="cd"><h2>وارد کردن دستی</h2><p class="mut" style="margin-bottom:8px">پیامک‌ها را کپی کن و دکمه را بزن. چند پیامک با هم هم می‌شود و پیامک تکراری دوباره حساب نمی‌شود.</p><button class="btn" data-act="clip" style="background:${G.a}">خواندن پیامک‌های کپی‌شده</button><div id="man" hidden style="margin-top:10px"><textarea id="txt" aria-label="متن پیامک" placeholder="متن پیامک‌ها را اینجا بچسبان"></textarea><button class="btn" data-act="add" style="background:${G.d};margin-top:8px">اضافه کن</button></div></div>
+      ${last ? `<div class="cd"><h2>چه چیزی خوانده شده؟</h2><div class="li"><span>قدیمی‌ترین روز</span><b>${full(DAYS[0].s)}</b></div><div class="li"><span>جدیدترین روز</span><b>${full(last.s)}</b></div>${meta.got ? `<div class="li"><span>در آخرین خواندن</span><b>${fa(meta.got)} پیامک، ${fa(meta.ok)} روز</b></div>` : ''}</div>` : ''}
       ${gaps.length ? `<div class="cd"><h2>روزهای بدون پیامک</h2><p class="mut">در دو ماه آخر، بدون جمعه‌ها. شاید تعطیل بوده یا پیامکش پاک شده است.</p>${gaps.slice(0, 12).map(s => `<div class="li"><span>${full(s)}</span></div>`).join('')}${gaps.length > 12 ? `<p class="mut">و ${fa(gaps.length - 12)} روز دیگر</p>` : ''}</div>` : ''}
       ${last ? `<div class="cd"><h2>خروجی و پشتیبان</h2><button class="btn lt" data-act="csv">فایل برای اکسل</button><button class="btn lt" data-act="bak" style="margin-top:8px">ذخیره نسخه پشتیبان</button><label class="btn lt" style="margin-top:8px;cursor:pointer">برگرداندن نسخه پشتیبان<input id="res" type="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>` : ''}<p class="mut" style="text-align:center;padding:0 10px">اطلاعات فقط روی همین گوشی می‌ماند و جایی فرستاده نمی‌شود.</p></div>`;
   } };
@@ -130,12 +131,41 @@ function render(scroll = true) {
   $('#nav').innerHTML = TABS.map(([k, l, p]) => `<button data-act="tab:${k}" class="${k === t ? 'on' : ''}" ${k === t ? 'aria-current="page"' : ''}><span style="${k === t ? 'background:' + G[k] : ''}">${svg(p, 21)}</span>${l}</button>`).join('');
   if (scroll) scrollTo(0, 0);
 }
+// Date picker: a sheet with a month grid (day, week) or a year grid (month). Only periods that have messages can be chosen.
+const pk = { y: 0, m: 0 };
+function sheet() {
+  const t = st.tab, has = new Map(DAYS.map(d => [d.s, d.t])), first = mk(DAYS[0].s), last = mk(DAYS.at(-1).s);
+  let title, prev, next, body;
+  if (t === 'm') {
+    title = fa(pk.y); prev = Math.floor(first / 12) < pk.y; next = Math.floor(last / 12) > pk.y;
+    body = `<div class="mons">${MONTHS.map((n, i) => {
+      const k = pk.y * 12 + i, c = range(...mrange(k)).length;
+      return `<button data-act="choose:${k}" ${c ? '' : 'disabled'} ${k === st.month ? 'aria-current="true"' : ''}>${n}<small>${c ? fa(c) + ' روز' : '–'}</small></button>`;
+    }).join('')}</div>`;
+  } else {
+    const k = pk.y * 12 + pk.m, [a, b] = mrange(k);
+    title = MONTHS[pk.m] + ' ' + fa(pk.y); prev = first < k; next = last > k;
+    const cell = s => { const j = C.fromSerial(s); return s < a || s > b ? `<span class="out">${fa(j.d)}</span>` : null; };
+    let rows = '';
+    for (let w = a - C.weekday(a); w <= b; w += 7) {
+      const ds = [...Array(7).keys()].map(i => w + i);
+      if (t === 'w') {
+        const n = ds.filter(s => has.has(s)).length;
+        rows += `<button class="wk" data-act="choose:${w}" ${n ? '' : 'disabled'} ${w === st.week ? 'aria-current="true"' : ''} aria-label="هفته ${dm(w)} تا ${dm(w + 6)}، ${fa(n)} روز کاری">${ds.map(s => cell(s) || `<span class="${has.has(s) ? 'has' : ''}">${fa(s - a + 1)}</span>`).join('')}</button>`;
+      } else rows += `<div class="wk">${ds.map(s => cell(s) || `<button data-act="choose:${s}" class="${has.has(s) ? 'has' : ''}" ${has.has(s) ? '' : 'disabled'} ${s === st.day ? 'aria-current="true"' : ''} aria-label="${dm(s)}">${fa(s - a + 1)}</button>`).join('')}</div>`;
+    }
+    body = `<div class="wk hd">${[...'شیدسچپج'].map(x => `<span>${x}</span>`).join('')}</div>${rows}`;
+  }
+  $('#pick').innerHTML = `<div class="row"><b>${{ d: 'انتخاب روز', w: 'انتخاب هفته', m: 'انتخاب ماه' }[t]}</b><button data-act="shut" class="x" aria-label="بستن">${svg('M6 6l12 12M18 6L6 18', 20)}</button></div>
+    <div class="row yr"><button data-act="flip:-1" ${prev ? '' : 'disabled'} aria-label="قبلی">${svg('M9 5l7 7-7 7', 22)}</button><b>${title}</b><button data-act="flip:1" ${next ? '' : 'disabled'} aria-label="بعدی">${svg('M15 5l-7 7 7 7', 22)}</button></div>${body}
+    <p class="mut">${t === 'm' ? 'ماه‌های کم‌رنگ پیامکی ندارند.' : (t === 'w' ? 'روی هر ردیف بزن تا همان هفته باز شود.' : 'روزهای رنگی پیامک دارند.')}</p>`;
+}
 function latest() { const d = DAYS.at(-1); if (d) { st.day = d.s; st.week = d.s - C.weekday(d.s); st.month = mk(d.s); } }
 let tt; const toast = m => { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 4000); };
 function take(text) {
   const items = C.parse(text || '');
   if (!items.length) { toast('پیامک بیمارستان در این متن پیدا نشد.'); return false; }
-  const n = C.merge(store, items); meta.read = Date.now(); refresh(); latest();
+  const n = C.merge(store, items); meta.read = Date.now(); meta.got = (text.match(/پزشک\s*محترم/g) || []).length; meta.ok = new Set(items.map(x => x.s)).size; refresh(); latest();
   const ok = save();
   toast(!ok ? 'خوانده شد، ولی روی گوشی ذخیره نشد.' : n ? `${fa(n)} پیامک جدید خوانده شد.` : 'همه پیامک‌ها قبلاً خوانده شده‌اند.');
   return true;
@@ -146,6 +176,10 @@ async function give(fn, type, text) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = fn; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
 }
 const ACT = {
+  pick() { const k = st.tab === 'm' ? st.month : mk(st.tab === 'w' ? st.week + 6 : st.day), z = Math.min(k, mk(DAYS.at(-1).s)); pk.y = Math.floor(z / 12); pk.m = z % 12; sheet(); $('#pick').showModal(); },
+  flip(v) { if (st.tab === 'm') pk.y += +v; else { const k = pk.y * 12 + pk.m + +v; pk.y = Math.floor(k / 12); pk.m = k % 12; } sheet(); },
+  choose(v) { st[{ d: 'day', w: 'week', m: 'month' }[st.tab]] = +v; $('#pick').close(); render(); },
+  shut() { $('#pick').close(); },
   tab: v => { st.tab = v; render(); }, day: v => { st.tab = 'd'; st.day = +v; render(); }, month: v => { st.month = +v; render(); },
   async clip() { try { if (take(await navigator.clipboard.readText())) { st.tab = 'd'; render(); } } catch (e) { $('#man').hidden = false; $('#txt').focus(); } },
   add() { if (take($('#txt').value)) { st.tab = 'd'; render(); } },
@@ -157,7 +191,8 @@ const ACT = {
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]');
   if (g && !g.disabled) { st[{ d: 'day', w: 'week', m: 'month' }[st.tab]] = +g.dataset.go; return render(false); }
-  const a = e.target.closest('[data-act]'); if (!a) return;
+  if (e.target.id === 'pick') return $('#pick').close();
+  const a = e.target.closest('[data-act]'); if (!a || a.disabled) return;
   const [k, v] = a.dataset.act.split(':'); ACT[k](v);
 });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('rect[data-act]')) { e.preventDefault(); const [k, v] = e.target.dataset.act.split(':'); ACT[k](v); } });
