@@ -218,7 +218,9 @@ function fromHash() {
     // Base64 is the normal form. Plain text also works, in case the Base64 step was left out.
     let t = ''; try { t = C.decode(h); } catch (e) {}
     if (!C.parse(t).length) { let p = h.slice(1); try { p = decodeURIComponent(p); } catch (e) {} if (C.parse(p).length) t = p; }
-    if (take(t)) { st.tab = 'd'; if (t.endsWith('\ufffd') || h.slice(1).replace(/%3D/gi, '=').length % 4 && /^#[\w+\/=%-]+$/.test(h)) { meta.cut = true; save(); } }
+    const cut = t.endsWith('\ufffd') || h.slice(1).replace(/%3D/gi, '=').length % 4 && /^#[\w+\/=%-]+$/.test(h);
+    if (cut && t.lastIndexOf('پزشک') > 0) t = t.slice(0, t.lastIndexOf('پزشک')); // half a message must not be counted
+    if (take(t)) { st.tab = 'd'; if (cut) { meta.cut = true; save(); } }
     else diag = `از Shortcut ${fa(h.length - 1)} حرف رسید، ولی پیامک بیمارستان در آن نبود. ${t ? 'فیلتر Sender یا مرحله Combine Text را نگاه کن.' : 'مرحله Base64 Encode را نگاه کن.'}`;
   }
   if (diag) st.tab = 'a';
