@@ -31,15 +31,22 @@
   const NAMES = { clinic: 'ویزیت درمانگاه', files: 'ویزیت پرونده‌ها', consult: 'مشاوره', proc: 'اعمال طبی', ecg: 'نوار قلب', echo: 'اکوکاردیوگرافی' };
   const clean = s => s.replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim();
 
+  const tidy = t => toEn(t).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\r/g, '\n');
+  // What arrived: number of hospital messages, and the ones that gave no report.
+  function check(text) {
+    const parts = tidy(text).split(/(?=پزشک\s*محترم)/).filter(p => /^پزشک\s*محترم/.test(p));
+    return { got: parts.length, bad: parts.filter(p => !parse(p).length).map(p => p.trim().slice(0, 300)) };
+  }
   // Text may hold one message or hundreds in any order. Returns [{s: serial, c: centre, v: {service: count}}].
   function parse(text) {
-    text = toEn(text).replace(/\r/g, '\n');
-    const re = /(1[34]\d\d)\s*\/\s*(\d{1,2})\s*\/\s*(\d{1,2})/g, hits = [];
+    text = tidy(text);
+    // Year first or day first; / - . or the Arabic date separator between the numbers.
+    const re = /(?<!\d)(?:(1[34]\d\d)\s*[\/\-.\u060d\u2044\u2215]\s*(\d{1,2})\s*[\/\-.\u060d\u2044\u2215]\s*(\d{1,2})|(\d{1,2})\s*[\/\-.\u060d\u2044\u2215]\s*(\d{1,2})\s*[\/\-.\u060d\u2044\u2215]\s*(1[34]\d\d))(?!\d)/g, hits = [];
     let m;
     while ((m = re.exec(text))) hits.push(m);
     const out = [];
     hits.forEach((h, i) => {
-      const y = +h[1], mo = +h[2], d = +h[3];
+      const y = +(h[1] || h[6]), mo = +(h[2] || h[5]), d = +(h[3] || h[4]);
       if (mo < 1 || mo > 12 || d < 1 || d > mlen(y, mo)) return;
       let body = text.slice(h.index + h[0].length, i + 1 < hits.length ? hits[i + 1].index : undefined);
       body = body.split(/پزشک\s*محترم/)[0];
@@ -91,5 +98,5 @@
     h = h.replace(/^b=/, '').replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/');
     return new TextDecoder().decode(Uint8Array.from(atob(h), c => c.charCodeAt(0)));
   }
-  g.Core = { fa, toEn, MONTHS, WEEK, NAMES, serial, fromSerial, weekday, mlen, parse, merge, days, total, byService, sum, decode };
+  g.Core = { fa, toEn, MONTHS, WEEK, NAMES, serial, fromSerial, weekday, mlen, parse, check, merge, days, total, byService, sum, decode };
 })(typeof window === 'undefined' ? globalThis : window);

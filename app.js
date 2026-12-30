@@ -120,7 +120,8 @@ const V = {
     const when = meta.read ? new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(meta.read) : '';
     return top_('a', 'پیامک‌ها', last ? `${fa(DAYS.length)} روز ثبت شده` : 'هنوز پیامکی خوانده نشده', '', `<div class="row" style="margin-top:14px;background:#ffffff2b;border-radius:18px;padding:11px 14px"><div><b style="font-size:15px;font-weight:800">${last ? 'آخرین پیامک: ' + dm(last.s) : 'برای شروع، آیکون گزارش قلب را بزن'}</b><div class="sub">${when ? 'آخرین خواندن: ' + when : 'یا پیامک‌ها را پایین همین صفحه بچسبان'}</div></div></div>`)
       + `<div class="bd">${diag ? `<div class="cd" role="alert" style="border:2px solid #cf2747"><h2>پیامک‌ها نرسیدند</h2><p style="font-size:14px;line-height:1.9">${esc(diag)}</p></div>` : ''}${last ? '' : `<a class="btn" href="guide.html" style="background:${G.d};text-decoration:none">راهنمای نصب</a>`}<div class="cd"><h2>وارد کردن دستی</h2><p class="mut" style="margin-bottom:8px">پیامک‌ها را کپی کن و دکمه را بزن. چند پیامک با هم هم می‌شود و پیامک تکراری دوباره حساب نمی‌شود.</p><button class="btn" data-act="clip" style="background:${G.a}">خواندن پیامک‌های کپی‌شده</button><div id="man" hidden style="margin-top:10px"><textarea id="txt" aria-label="متن پیامک" placeholder="متن پیامک‌ها را اینجا بچسبان"></textarea><button class="btn" data-act="add" style="background:${G.d};margin-top:8px">اضافه کن</button></div></div>
-      ${last ? `<div class="cd"><h2>چه چیزی خوانده شده؟</h2><div class="li"><span>قدیمی‌ترین روز</span><b>${full(DAYS[0].s)}</b></div><div class="li"><span>جدیدترین روز</span><b>${full(last.s)}</b></div>${meta.got ? `<div class="li"><span>در آخرین خواندن</span><b>${fa(meta.got)} پیامک، ${fa(meta.ok)} روز</b></div>` : ''}</div>` : ''}
+      ${last ? `<div class="cd"><h2>چه چیزی خوانده شده؟</h2><div class="li"><span>قدیمی‌ترین روز</span><b>${full(DAYS[0].s)}</b></div><div class="li"><span>جدیدترین روز</span><b>${full(last.s)}</b></div>${meta.got ? `<div class="li"><span>در آخرین خواندن</span><b>${fa(meta.got)} پیامک، ${fa(meta.ok)} روز</b></div>` : ''}${meta.old != null ? `<div class="li"><span>قدیمی‌ترین در آخرین خواندن</span><b>${dm(meta.old)}</b></div>` : ''}${meta.cut ? '<p role="alert" style="color:#b5123e;font-weight:700;margin-top:8px">متن پیامک‌ها وسط راه بریده شده و کامل نرسیده است.</p>' : ''}</div>` : ''}
+      ${meta.nbad ? `<div class="cd" role="alert" style="border:2px solid #cf2747"><h2>${fa(meta.nbad)} پیامک خوانده نشد</h2><p class="mut">این پیامک‌ها رسیدند، ولی تاریخ یا تعداد در آنها پیدا نشد.</p>${meta.bad.map(b => `<p style="white-space:pre-line;font-size:13px;border-top:1px solid #eee;padding:8px 0">${esc(b)}</p>`).join('')}</div>` : ''}
       ${gaps.length ? `<div class="cd"><h2>روزهای بدون پیامک</h2><p class="mut">در دو ماه آخر، بدون جمعه‌ها. شاید تعطیل بوده یا پیامکش پاک شده است.</p>${gaps.slice(0, 12).map(s => `<div class="li"><span>${full(s)}</span></div>`).join('')}${gaps.length > 12 ? `<p class="mut">و ${fa(gaps.length - 12)} روز دیگر</p>` : ''}</div>` : ''}
       ${last ? `<div class="cd"><h2>خروجی و پشتیبان</h2><button class="btn lt" data-act="csv">فایل برای اکسل</button><button class="btn lt" data-act="bak" style="margin-top:8px">ذخیره نسخه پشتیبان</button><label class="btn lt" style="margin-top:8px;cursor:pointer">برگرداندن نسخه پشتیبان<input id="res" type="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>` : ''}<p class="mut" style="text-align:center;padding:0 10px">اطلاعات فقط روی همین گوشی می‌ماند و جایی فرستاده نمی‌شود.</p></div>`;
   } };
@@ -165,7 +166,7 @@ let tt; const toast = m => { const e = $('#toast'); e.textContent = m; e.classLi
 function take(text) {
   const items = C.parse(text || '');
   if (!items.length) { toast('پیامک بیمارستان در این متن پیدا نشد.'); return false; }
-  const n = C.merge(store, items); meta.read = Date.now(); meta.got = (text.match(/پزشک\s*محترم/g) || []).length; meta.ok = new Set(items.map(x => x.s)).size; refresh(); latest();
+  const n = C.merge(store, items); meta.read = Date.now(); const k = C.check(text); meta.got = k.got; meta.bad = k.bad.slice(0, 5); meta.nbad = k.bad.length; meta.old = Math.min(...items.map(x => x.s)); meta.cut = false; meta.ok = new Set(items.map(x => x.s)).size; refresh(); latest();
   const ok = save();
   toast(!ok ? 'خوانده شد، ولی روی گوشی ذخیره نشد.' : n ? `${fa(n)} پیامک جدید خوانده شد.` : 'همه پیامک‌ها قبلاً خوانده شده‌اند.');
   return true;
@@ -217,7 +218,7 @@ function fromHash() {
     // Base64 is the normal form. Plain text also works, in case the Base64 step was left out.
     let t = ''; try { t = C.decode(h); } catch (e) {}
     if (!C.parse(t).length) { let p = h.slice(1); try { p = decodeURIComponent(p); } catch (e) {} if (C.parse(p).length) t = p; }
-    if (take(t)) st.tab = 'd';
+    if (take(t)) { st.tab = 'd'; if (t.endsWith('\ufffd') || h.slice(1).replace(/%3D/gi, '=').length % 4 && /^#[\w+\/=%-]+$/.test(h)) { meta.cut = true; save(); } }
     else diag = `از Shortcut ${fa(h.length - 1)} حرف رسید، ولی پیامک بیمارستان در آن نبود. ${t ? 'فیلتر Sender یا مرحله Combine Text را نگاه کن.' : 'مرحله Base64 Encode را نگاه کن.'}`;
   }
   if (diag) st.tab = 'a';
@@ -225,5 +226,6 @@ function fromHash() {
 }
 refresh(); latest(); fromHash(); render();
 addEventListener('hashchange', () => { if (fromHash()) render(); });
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller) { let once = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!once) { once = true; location.reload(); } }); } // show a new version at once
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

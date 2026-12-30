@@ -19,4 +19,6 @@ a.equal(C.parse('1405/10/08\nتست ورزش:3')[0].v['تست ورزش'],3);
 a.deepEqual(C.parse('کد شما 12345 در 1405/13/40 ساعت 10:30'),[]);
 const b=Buffer.from(three).toString('base64');a.equal(C.decode('#'+b),three);a.equal(C.decode('#'+encodeURIComponent(b)),three);a.equal(C.decode('#'+b.replace(/(.{76})/g,'$1\n')),three);
 const s2={};C.merge(s2,C.parse(three));a.equal(C.merge(s2,C.parse(three.replace(/\n/g,' '))),0);a.equal(C.merge(s2,C.parse(msg('1405/08/12').split('مرکز')[0])),0);a.equal(C.days(s2).at(-1).t,52);
+for(const x of ['1405/10/1','1405/10/01','\u200f1405\u200e/10\u200f/01','1405-10-01','01/10/1405','۱۴۰۵/۱۰/۰۱','1405 / 10 / 01','1405؍10؍01']){const p=C.parse(msg('1405/09/30')+msg(x)+msg('1405/10/02'));a.deepEqual(p.map(q=>q.s),[0,1,2].map(i=>C.serial(1405,9,30)+i),x);a.equal(C.sum(p[1].v),52);}
+const ck=C.check(three+'پزشک محترم نام نمونه بدون تاریخ');a.equal(ck.got,4);a.equal(ck.bad.length,1);
 console.log('ok');
