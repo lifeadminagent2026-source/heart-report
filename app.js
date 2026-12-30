@@ -119,7 +119,7 @@ const V = {
     if (last) for (let s = last.s; s >= Math.max(DAYS[0].s, last.s - 60); s--) if (C.weekday(s) !== 6 && !DAYS.some(d => d.s === s)) gaps.push(s);
     const when = meta.read ? new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(meta.read) : '';
     return top_('a', 'پیامک‌ها', last ? `${fa(DAYS.length)} روز ثبت شده` : 'هنوز پیامکی خوانده نشده', '', `<div class="row" style="margin-top:14px;background:#ffffff2b;border-radius:18px;padding:11px 14px"><div><b style="font-size:15px;font-weight:800">${last ? 'آخرین پیامک: ' + dm(last.s) : 'برای شروع، آیکون گزارش قلب را بزن'}</b><div class="sub">${when ? 'آخرین خواندن: ' + when : 'یا پیامک‌ها را پایین همین صفحه بچسبان'}</div></div></div>`)
-      + `<div class="bd">${last ? '' : `<a class="btn" href="guide.html" style="background:${G.d};text-decoration:none">راهنمای نصب</a>`}<div class="cd"><h2>وارد کردن دستی</h2><p class="mut" style="margin-bottom:8px">پیامک‌ها را کپی کن و دکمه را بزن. چند پیامک با هم هم می‌شود و پیامک تکراری دوباره حساب نمی‌شود.</p><button class="btn" data-act="clip" style="background:${G.a}">خواندن پیامک‌های کپی‌شده</button><div id="man" hidden style="margin-top:10px"><textarea id="txt" aria-label="متن پیامک" placeholder="متن پیامک‌ها را اینجا بچسبان"></textarea><button class="btn" data-act="add" style="background:${G.d};margin-top:8px">اضافه کن</button></div></div>
+      + `<div class="bd">${diag ? `<div class="cd" role="alert" style="border:2px solid #cf2747"><h2>پیامک‌ها نرسیدند</h2><p style="font-size:14px;line-height:1.9">${esc(diag)}</p></div>` : ''}${last ? '' : `<a class="btn" href="guide.html" style="background:${G.d};text-decoration:none">راهنمای نصب</a>`}<div class="cd"><h2>وارد کردن دستی</h2><p class="mut" style="margin-bottom:8px">پیامک‌ها را کپی کن و دکمه را بزن. چند پیامک با هم هم می‌شود و پیامک تکراری دوباره حساب نمی‌شود.</p><button class="btn" data-act="clip" style="background:${G.a}">خواندن پیامک‌های کپی‌شده</button><div id="man" hidden style="margin-top:10px"><textarea id="txt" aria-label="متن پیامک" placeholder="متن پیامک‌ها را اینجا بچسبان"></textarea><button class="btn" data-act="add" style="background:${G.d};margin-top:8px">اضافه کن</button></div></div>
       ${gaps.length ? `<div class="cd"><h2>روزهای بدون پیامک</h2><p class="mut">در دو ماه آخر، بدون جمعه‌ها. شاید تعطیل بوده یا پیامکش پاک شده است.</p>${gaps.slice(0, 12).map(s => `<div class="li"><span>${full(s)}</span></div>`).join('')}${gaps.length > 12 ? `<p class="mut">و ${fa(gaps.length - 12)} روز دیگر</p>` : ''}</div>` : ''}
       ${last ? `<div class="cd"><h2>خروجی و پشتیبان</h2><button class="btn lt" data-act="csv">فایل برای اکسل</button><button class="btn lt" data-act="bak" style="margin-top:8px">ذخیره نسخه پشتیبان</button><label class="btn lt" style="margin-top:8px;cursor:pointer">برگرداندن نسخه پشتیبان<input id="res" type="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>` : ''}<p class="mut" style="text-align:center;padding:0 10px">اطلاعات فقط روی همین گوشی می‌ماند و جایی فرستاده نمی‌شود.</p></div>`;
   } };
@@ -171,11 +171,21 @@ document.addEventListener('change', async e => {
   } catch (err) { toast('این فایل نسخه پشتیبان گزارش قلب نیست.'); }
 });
 // The iPhone shortcut opens this page with the messages after '#'. That part of an address never leaves the phone.
+let diag = '';
 function fromHash() {
-  if (location.hash.length < 2) return false;
+  if (!location.href.includes('#')) return false;
   const h = location.hash; history.replaceState(null, '', location.pathname);
-  let t; try { t = C.decode(h); } catch (e) { toast('متن رسیده از Shortcuts خوانده نشد.'); return true; }
-  if (take(t)) st.tab = 'd';
+  diag = '';
+  if (h.length < 2) {
+    diag = 'Shortcut اپ را باز کرد، ولی هیچ متنی همراهش نبود. یا Find Message پیامکی پیدا نکرده، یا متغیر Base64 Encoded بعد از # نیست.';
+  } else {
+    // Base64 is the normal form. Plain text also works, in case the Base64 step was left out.
+    let t = ''; try { t = C.decode(h); } catch (e) {}
+    if (!C.parse(t).length) { let p = h.slice(1); try { p = decodeURIComponent(p); } catch (e) {} if (C.parse(p).length) t = p; }
+    if (take(t)) st.tab = 'd';
+    else diag = `از Shortcut ${fa(h.length - 1)} حرف رسید، ولی پیامک بیمارستان در آن نبود. ${t ? 'فیلتر Sender یا مرحله Combine Text را نگاه کن.' : 'مرحله Base64 Encode را نگاه کن.'}`;
+  }
+  if (diag) st.tab = 'a';
   return true;
 }
 refresh(); latest(); fromHash(); render();
