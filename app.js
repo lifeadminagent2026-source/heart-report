@@ -3,8 +3,35 @@ const C = window.Core, { fa, MONTHS, WEEK } = C, $ = s => document.querySelector
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const KEY = 'heart-report-v1';
 let store = {}, meta = {};
-try { const x = JSON.parse(localStorage.getItem(KEY)); if (x) { store = x.store || {}; meta = x.meta || {}; } } catch (e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ store, meta })); return true; } catch (e) { return false; } };
+// Records are only ever added, so copies are joined, never replaced: every icon tap opens another tab, and a tab
+// opened earlier must not write its old list over what a later one read. Kept twice, in localStorage and IndexedDB.
+const kept = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+function pull() {
+  const x = kept(), n = Object.keys(store).length;
+  C.merge(store, Object.values(x.store || {}));
+  const rev = m => m.rev || m.read || 0; // time of the last change
+  if (x.meta && rev(x.meta) > rev(meta)) meta = { ...x.meta, extra: [...new Set([...(x.meta.extra || []), ...(meta.extra || [])])] };
+  return Object.keys(store).length !== n;
+}
+let db = null, dbOk = false;
+const opened = new Promise(done => {
+  try {
+    const q = indexedDB.open('heart-report', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('day');
+    q.onsuccess = () => { db = q.result; db.onversionchange = () => db.close(); done(); };
+    q.onerror = q.onblocked = () => done();
+  } catch (e) { done(); }
+});
+const put = () => opened.then(() => new Promise(done => {
+  if (!db) return done();
+  try {
+    const t = db.transaction('day', 'readwrite'), o = t.objectStore('day'), g = o.getAll();
+    g.onsuccess = () => { C.merge(store, g.result); for (const k in store) o.put(store[k], k); };
+    t.oncomplete = () => { dbOk = true; done(); }; t.onerror = t.onabort = () => done();
+  } catch (e) { done(); }
+}));
+const save = () => { pull(); put(); try { localStorage.setItem(KEY, JSON.stringify({ store, meta })); return true; } catch (e) { return false; } };
+pull();
 
 const svg = (p, s = 20) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg>`;
 const HEART = 'M12 20S4 15 4 9.2A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 8 2.2C20 15 12 20 12 20z', PULSE = 'M2 12h5l2-6 4 12 3-8 1.5 2H22';
@@ -117,10 +144,11 @@ const V = {
   a() {
     const last = DAYS.at(-1), gaps = [];
     if (last) for (let s = last.s; s >= Math.max(DAYS[0].s, last.s - 60); s--) if (C.weekday(s) !== 6 && !DAYS.some(d => d.s === s)) gaps.push(s);
-    const when = meta.read ? new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(meta.read) : '';
+    const when = meta.read ? time(meta.read) : '';
     return top_('a', 'پیامک‌ها', last ? `${fa(DAYS.length)} روز ثبت شده` : 'هنوز پیامکی خوانده نشده', '', `<div class="row" style="margin-top:14px;background:#ffffff2b;border-radius:18px;padding:11px 14px"><div><b style="font-size:15px;font-weight:800">${last ? 'آخرین پیامک: ' + dm(last.s) : 'برای شروع، آیکون گزارش قلب را بزن'}</b><div class="sub">${when ? 'آخرین خواندن: ' + when : 'یا پیامک‌ها را پایین همین صفحه بچسبان'}</div></div></div>`)
-      + `<div class="bd">${diag ? `<div class="cd" role="alert" style="border:2px solid #cf2747"><h2>پیامک‌ها نرسیدند</h2><p style="font-size:14px;line-height:1.9">${esc(diag)}</p></div>` : ''}${last ? '' : `<a class="btn" href="guide.html" style="background:${G.d};text-decoration:none">راهنمای نصب</a>`}<div class="cd"><h2>وارد کردن دستی</h2><p class="mut" style="margin-bottom:8px">پیامک‌ها را کپی کن و دکمه را بزن. چند پیامک با هم هم می‌شود و پیامک تکراری دوباره حساب نمی‌شود.</p><button class="btn" data-act="clip" style="background:${G.a}">خواندن پیامک‌های کپی‌شده</button><div id="man" hidden style="margin-top:10px"><textarea id="txt" aria-label="متن پیامک" placeholder="متن پیامک‌ها را اینجا بچسبان"></textarea><button class="btn" data-act="add" style="background:${G.d};margin-top:8px">اضافه کن</button></div></div>
-      ${last ? `<div class="cd"><h2>چه چیزی خوانده شده؟</h2><div class="li"><span>قدیمی‌ترین روز</span><b>${full(DAYS[0].s)}</b></div><div class="li"><span>جدیدترین روز</span><b>${full(last.s)}</b></div>${meta.got ? `<div class="li"><span>در آخرین خواندن</span><b>${fa(meta.got)} پیامک، ${fa(meta.ok)} روز</b></div>` : ''}${meta.old != null ? `<div class="li"><span>قدیمی‌ترین در آخرین خواندن</span><b>${dm(meta.old)}</b></div>` : ''}${meta.cut ? '<p role="alert" style="color:#b5123e;font-weight:700;margin-top:8px">متن پیامک‌ها وسط راه بریده شده و کامل نرسیده است.</p>' : ''}</div>` : ''}
+      + `<div class="bd">${diag ? `<div class="cd" role="alert" style="border:2px solid #cf2747"><h2>پیامک‌ها نرسیدند</h2><p style="font-size:14px;line-height:1.9">${esc(diag)}</p></div>` : ''}${last ? '' : `<a class="btn" href="guide.html" style="background:${G.d};text-decoration:none">راهنمای نصب</a>`}${priv ? '<div class="cd" role="alert" style="border:2px solid #cf2747"><h2>صفحه خصوصی باز است</h2><p style="font-size:14px;line-height:1.9">به نظر می‌رسد Safari در حالت Private است. با بستن این صفحه همه پیامک‌ها پاک می‌شوند. در Safari به صفحه‌های معمولی برگرد و دوباره آیکون را بزن.</p></div>' : ''}<div class="cd"><h2>خواندن پیامک‌ها</h2><p class="mut" style="margin-bottom:8px">Shortcut گوشی اجرا می‌شود و فقط پیامک‌هایی که اینجا نیستند اضافه می‌شوند.</p><a class="btn" id="run" href="shortcuts://run-shortcut?name=${encodeURIComponent(meta.sc || 'گزارش قلب')}" style="background:${G.d};text-decoration:none">خواندن پیامک‌های جدید</a><details style="margin-top:10px"><summary class="mut" style="min-height:44px;display:flex;align-items:center;cursor:pointer">نام Shortcut: ${esc(meta.sc || 'گزارش قلب')}، تغییر بده</summary><input id="sc" aria-label="نام Shortcut" value="${esc(meta.sc || 'گزارش قلب')}" style="width:100%;min-height:46px;border:1px solid #e2d8e4;border-radius:14px;padding:0 12px;font:inherit;font-size:16px"><button class="btn lt" data-act="sc" style="margin-top:8px">ذخیره نام</button></details></div><div class="cd"><h2>وارد کردن دستی</h2><p class="mut" style="margin-bottom:8px">پیامک‌ها را کپی کن و دکمه را بزن. چند پیامک با هم هم می‌شود و پیامک تکراری دوباره حساب نمی‌شود.</p><button class="btn" data-act="clip" style="background:${G.a}">خواندن پیامک‌های کپی‌شده</button><div id="man" hidden style="margin-top:10px"><textarea id="txt" aria-label="متن پیامک" placeholder="متن پیامک‌ها را اینجا بچسبان"></textarea><button class="btn" data-act="add" style="background:${G.d};margin-top:8px">اضافه کن</button></div></div>
+      ${last ? `<div class="cd"><h2>پایگاه داده اپ</h2>${byMonth()}<div class="li"><span>ذخیره روی گوشی</span><b>${dbOk ? 'در دو جا' : 'در یک جا'}</b></div><div class="li"><span>قدیمی‌ترین روز</span><b>${full(DAYS[0].s)}</b></div><div class="li"><span>جدیدترین روز</span><b>${full(last.s)}</b></div>${fresh.length ? `<p class="mut" style="margin-top:8px">تازه اضافه شد: ${fresh.slice(-12).map(dm).join('، ')}${fresh.length > 12 ? ' و …' : ''}</p>` : ''}${meta.cut ? '<p role="alert" style="color:#b5123e;font-weight:700;margin-top:8px">متن پیامک‌ها وسط راه بریده شده و کامل نرسیده است.</p>' : ''}</div>` : ''}
+      ${(meta.log || []).length ? `<div class="cd"><h2>خواندن‌های اخیر</h2>${meta.log.map(l => `<div class="li" style="align-items:flex-start"><span>${time(l.t)}<br><span class="mut">${esc(l.src || '')}</span></span><b style="text-align:left">${fa(l.got)} پیامک، ${l.n ? fa(l.n) + ' جدید' : 'همه تکراری'}<br><span class="mut" style="font-weight:500">${l.a === l.b ? dm(l.a) : dm(l.a) + ' تا ' + dm(l.b)}</span></b></div>`).join('')}</div>` : ''}
       ${meta.nbad ? `<div class="cd" role="alert" style="border:2px solid #cf2747"><h2>${fa(meta.nbad)} پیامک خوانده نشد</h2><p class="mut">این پیامک‌ها رسیدند، ولی تاریخ یا تعداد در آنها پیدا نشد.</p>${meta.bad.map(b => `<p style="white-space:pre-line;font-size:13px;border-top:1px solid #eee;padding:8px 0">${esc(b)}</p>`).join('')}</div>` : ''}
       ${gaps.length ? `<div class="cd"><h2>روزهای بدون پیامک</h2><p class="mut">در دو ماه آخر، بدون جمعه‌ها. شاید تعطیل بوده یا پیامکش پاک شده است.</p>${gaps.slice(0, 12).map(s => `<div class="li"><span>${full(s)}</span></div>`).join('')}${gaps.length > 12 ? `<p class="mut">و ${fa(gaps.length - 12)} روز دیگر</p>` : ''}</div>` : ''}
       ${last ? `<div class="cd"><h2>خروجی و پشتیبان</h2><button class="btn lt" data-act="csv">فایل برای اکسل</button><button class="btn lt" data-act="bak" style="margin-top:8px">ذخیره نسخه پشتیبان</button><label class="btn lt" style="margin-top:8px;cursor:pointer">برگرداندن نسخه پشتیبان<input id="res" type="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>` : ''}<p class="mut" style="text-align:center;padding:0 10px">اطلاعات فقط روی همین گوشی می‌ماند و جایی فرستاده نمی‌شود.</p></div>`;
@@ -161,14 +189,19 @@ function sheet() {
     <div class="row yr"><button data-act="flip:-1" ${prev ? '' : 'disabled'} aria-label="قبلی">${svg('M9 5l7 7-7 7', 22)}</button><b>${title}</b><button data-act="flip:1" ${next ? '' : 'disabled'} aria-label="بعدی">${svg('M15 5l-7 7 7 7', 22)}</button></div>${body}
     <p class="mut">${t === 'm' ? 'ماه‌های کم‌رنگ پیامکی ندارند.' : (t === 'w' ? 'روی هر ردیف بزن تا همان هفته باز شود.' : 'روزهای رنگی پیامک دارند.')}</p>`;
 }
+const time = t => new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(t);
+const byMonth = () => { const m = {}; DAYS.forEach(d => { m[mk(d.s)] = (m[mk(d.s)] || 0) + 1; }); return Object.keys(m).sort((a, b) => b - a).slice(0, 12).map(k => `<div class="li"><span>${MONTHS[k % 12]} ${fa(Math.floor(k / 12))}</span><b>${fa(m[k])} روز</b></div>`).join(''); };
 function latest() { const d = DAYS.at(-1); if (d) { st.day = d.s; st.week = d.s - C.weekday(d.s); st.month = mk(d.s); } }
+let fresh = []; // days added by the last reading
 let tt; const toast = m => { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 4000); };
-function take(text) {
+function take(text, src) {
+  pull();
   const items = C.parse(text || '');
   if (!items.length) { toast('پیامک بیمارستان در این متن پیدا نشد.'); return false; }
-  const n = C.merge(store, items); meta.read = Date.now(); const k = C.check(text); meta.got = k.got; meta.bad = k.bad.slice(0, 5); meta.nbad = k.bad.length; meta.old = Math.min(...items.map(x => x.s)); meta.cut = false; meta.ok = new Set(items.map(x => x.s)).size; refresh(); latest();
+  const n = C.merge(store, items); const was = new Set(DAYS.map(d => d.s)); meta.rev = meta.read = Date.now(); const k = C.check(text); meta.got = k.got; meta.bad = k.bad.slice(0, 5); meta.nbad = k.bad.length; meta.old = Math.min(...items.map(x => x.s)); meta.cut = false; meta.ok = new Set(items.map(x => x.s)).size; meta.log = [{ t: meta.read, src, got: k.got || items.length, n, a: meta.old, b: Math.max(...items.map(x => x.s)) }, ...(meta.log || [])].slice(0, 8);
+  refresh(); latest(); fresh = DAYS.filter(d => !was.has(d.s)).map(d => d.s);
   const ok = save();
-  toast(!ok ? 'خوانده شد، ولی روی گوشی ذخیره نشد.' : n ? `${fa(n)} پیامک جدید خوانده شد.` : 'همه پیامک‌ها قبلاً خوانده شده‌اند.');
+  toast(!ok ? 'خوانده شد، ولی روی گوشی ذخیره نشد.' : n ? `${fa(n)} پیامک جدید اضافه شد${items.length > n ? `، ${fa(items.length - n)} تا از قبل بود` : ''}.` : 'همه پیامک‌ها قبلاً خوانده شده‌اند.');
   return true;
 }
 async function give(fn, type, text) {
@@ -182,8 +215,9 @@ const ACT = {
   choose(v) { st[{ d: 'day', w: 'week', m: 'month' }[st.tab]] = +v; $('#pick').close(); render(); },
   shut() { $('#pick').close(); },
   tab: v => { st.tab = v; render(); }, day: v => { st.tab = 'd'; st.day = +v; render(); }, month: v => { st.month = +v; render(); },
-  async clip() { try { if (take(await navigator.clipboard.readText())) { st.tab = 'd'; render(); } } catch (e) { $('#man').hidden = false; $('#txt').focus(); } },
-  add() { if (take($('#txt').value)) { st.tab = 'd'; render(); } },
+  async clip() { try { if (take(await navigator.clipboard.readText(), 'دستی')) { st.tab = 'd'; render(); } } catch (e) { $('#man').hidden = false; $('#txt').focus(); } },
+  sc() { const v = $('#sc').value.trim().slice(0, 80); meta.sc = v; meta.rev = Date.now(); save(); render(false); toast('ذخیره شد.'); },
+  add() { if (take($('#txt').value, 'دستی')) { st.tab = 'd'; render(); } },
   csv() {
     const q = s => '"' + String(s).replace(/^[=+\-@\t]/, "'$&").replace(/"/g, '""') + '"', p = n => String(n).padStart(2, '0');
     give('heart-report.csv', 'text/csv', '\ufeff' + [['تاریخ', 'روز', ...KEYS.map(name), 'جمع'], ...DAYS.map(d => { const j = C.fromSerial(d.s); return [`${j.y}/${p(j.m)}/${p(j.d)}`, WEEK[C.weekday(d.s)], ...KEYS.map(k => d.v[k] || 0), d.t]; })].map(r => r.map(q).join(',')).join('\r\n'));
@@ -207,7 +241,7 @@ document.addEventListener('change', async e => {
   } catch (err) { toast('این فایل نسخه پشتیبان گزارش قلب نیست.'); }
 });
 // The iPhone shortcut opens this page with the messages after '#'. That part of an address never leaves the phone.
-let diag = '';
+let diag = '', priv = false;
 function fromHash() {
   if (!location.href.includes('#')) return false;
   const h = location.hash; history.replaceState(null, '', location.pathname);
@@ -220,7 +254,7 @@ function fromHash() {
     if (!C.parse(t).length) { let p = h.slice(1); try { p = decodeURIComponent(p); } catch (e) {} if (C.parse(p).length) t = p; }
     const cut = t.endsWith('\ufffd') || h.slice(1).replace(/%3D/gi, '=').length % 4 && /^#[\w+\/=%-]+$/.test(h);
     if (cut && t.lastIndexOf('پزشک') > 0) t = t.slice(0, t.lastIndexOf('پزشک')); // half a message must not be counted
-    if (take(t)) { st.tab = 'd'; if (cut) { meta.cut = true; save(); } }
+    if (take(t, 'Shortcut')) { st.tab = 'd'; if (cut) { meta.cut = true; meta.rev = Date.now(); save(); } }
     else diag = `از Shortcut ${fa(h.length - 1)} حرف رسید، ولی پیامک بیمارستان در آن نبود. ${t ? 'فیلتر Sender یا مرحله Combine Text را نگاه کن.' : 'مرحله Base64 Encode را نگاه کن.'}`;
   }
   if (diag) st.tab = 'a';
@@ -228,6 +262,13 @@ function fromHash() {
 }
 refresh(); latest(); fromHash(); render();
 addEventListener('hashchange', () => { if (fromHash()) render(); });
+// Show what another tab added.
+const catchUp = () => { if (document.querySelector('dialog[open]') || (document.activeElement && document.activeElement.matches('input,textarea'))) return; const none = !DAYS.length; if (pull()) { refresh(); if (none) latest(); render(false); } };
+addEventListener('storage', catchUp); addEventListener('pageshow', catchUp); document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUp(); });
+// If one copy was lost, the other one restores it.
+opened.then(put).then(() => { const n = DAYS.length; refresh(); if (DAYS.length !== n) { if (!n) latest(); render(false); } if (DAYS.length || meta.sc) save(); });
+// Safari refuses this call in private browsing.
+if (!window.chrome && navigator.storage && navigator.storage.getDirectory) navigator.storage.getDirectory().catch(() => { priv = true; if (st.tab === 'a' || !DAYS.length) render(false); else toast('Safari در حالت خصوصی است و چیزی ذخیره نمی‌ماند.'); });
 if ('serviceWorker' in navigator && navigator.serviceWorker.controller) { let once = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!once) { once = true; location.reload(); } }); } // show a new version at once
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
