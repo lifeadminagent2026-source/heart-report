@@ -58,7 +58,7 @@ const TABS = [['d', 'روزانه', HEART], ['w', 'هفتگی', PULSE], ['m', '�
 const beat = 'h22 q5 -9 10 0 h8 l5 7 l9 -52 l10 68 l7 -23 h9 q8 -15 16 0 h22';
 const ECG = `<svg class="ecg" aria-hidden="true" viewBox="0 0 390 90" preserveAspectRatio="none" fill="none" stroke="#ffffff52" stroke-width="2.5" stroke-linejoin="round"><path d="M0 58 ${beat} ${beat} ${beat} ${beat}"/></svg>`;
 
-const st = { tab: 'd', day: 0, week: 0, month: 0 }; // day/week: serial, month: y*12+m-1
+const st = { tab: 'm', day: 0, week: 0, month: 0 }; // day/week: serial, month: y*12+m-1
 const mk = s => { const j = C.fromSerial(s); return j.y * 12 + j.m - 1; };
 const dm = s => { const j = C.fromSerial(s); return fa(j.d) + ' ' + MONTHS[j.m - 1]; };
 const full = s => WEEK[C.weekday(s)] + ' ' + dm(s) + ' ' + fa(C.fromSerial(s).y);
@@ -254,7 +254,7 @@ function fromHash() {
     if (!C.parse(t).length) { let p = h.slice(1); try { p = decodeURIComponent(p); } catch (e) {} if (C.parse(p).length) t = p; }
     const cut = t.endsWith('\ufffd') || h.slice(1).replace(/%3D/gi, '=').length % 4 && /^#[\w+\/=%-]+$/.test(h);
     if (cut && t.lastIndexOf('پزشک') > 0) t = t.slice(0, t.lastIndexOf('پزشک')); // half a message must not be counted
-    if (take(t, 'Shortcut')) { st.tab = 'd'; if (cut) { meta.cut = true; meta.rev = Date.now(); save(); } }
+    if (take(t, 'Shortcut')) { st.tab = 'm'; if (cut) { meta.cut = true; meta.rev = Date.now(); save(); } }
     else diag = `از Shortcut ${fa(h.length - 1)} حرف رسید، ولی پیامک بیمارستان در آن نبود. ${t ? 'فیلتر Sender یا مرحله Combine Text را نگاه کن.' : 'مرحله Base64 Encode را نگاه کن.'}`;
   }
   if (diag) st.tab = 'a';
